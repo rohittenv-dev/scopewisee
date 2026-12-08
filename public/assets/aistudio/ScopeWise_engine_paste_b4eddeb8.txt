@@ -1,0 +1,176 @@
+Add these files to the app exactly as written, at the paths shown. Keep their logic unchanged and make the UI use analyse() from src/engine/analyse.ts. Do not call Gemini or any AI API for analysis.
+
+===== FILE: src/engine/types.ts =====
+export type Label = 'Confirmed' | 'Unclear' | 'Missing';
+
+export type Category =
+  | 'Deliverable' | 'Pages' | 'Feature' | 'Exclusion'
+  | 'Style' | 'Timeline' | 'Content owner' | 'Definition of done';
+
+export interface Evidence {
+  quote: string; // always an exact slice of the pasted text
+  start: number;
+  end: number;
+  sentence: string;
+}
+
+export interface Item {
+  id: string;
+  category: Category;
+  label: Label;
+  title: string;
+  evidence?: Evidence; // Missing items have none
+  note?: string;
+}
+
+===== FILE: src/engine/rules.ts =====
+import type { Category } from './types';
+
+export interface Rule { category: Category; title: string; pattern: RegExp }
+
+const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)';
+const MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december)';
+
+// Facts that can be Confirmed when stated plainly
+export const FACT_RULES: Rule[] = [
+  { category: 'Deliverable', title: 'Website', pattern: /\b(?:(?:build|create|make|design|need|want)\b[\w\s]{0,30}?)?\bweb ?site\b/i },
+  { category: 'Deliverable', title: 'Landing page', pattern: /\blanding page\b/i },
+  { category: 'Deliverable', title: 'Web app', pattern: /\bweb ?app\b/i },
+  { category: 'Pages', title: 'Page count', pattern: new RegExp(`\\b${NUM}[\\s-]+pages?\\b`, 'i') },
+  { category: 'Pages', title: 'Named page', pattern: /\b(?:home|about|contact|pricing|services) page\b/i },
+  { category: 'Feature', title: 'Online payments', pattern: /\b(?:online )?payments?\b/i },
+  { category: 'Feature', title: 'Contact form', pattern: /\bcontact form\b/i },
+  { category: 'Feature', title: 'Login', pattern: /\b(?:log ?in|sign ?up)\b/i },
+  { category: 'Feature', title: 'Blog', pattern: /\bblog\b/i },
+  { category: 'Feature', title: 'Gallery', pattern: /\bgallery\b/i },
+  { category: 'Feature', title: 'Booking', pattern: /\bbookings?\b/i },
+  { category: 'Feature', title: 'Search', pattern: /\bsearch\b/i },
+  { category: 'Timeline', title: 'Deadline', pattern: new RegExp(`\\b(?:by|before|due on) (?:\\d{1,2}(?:st|nd|rd|th)? ${MONTH}|${MONTH} \\d{1,2}(?:st|nd|rd|th)?)\\b`, 'i') },
+  { category: 'Timeline', title: 'Duration', pattern: new RegExp(`\\b(?:within|in) ${NUM} (?:days?|weeks?|months?)\\b`, 'i') },
+  { category: 'Content owner', title: 'Content responsibility', pattern: /\b(?:i|we|you)(?: will|'ll|’ll) (?:write|provide|send|supply|share)(?: (?:the|all|our|my))? (?:text|content|images|photos|copy)\b/i },
+  { category: 'Definition of done', title: 'Completion criteria', pattern: /\b(?:(?:done|finished|complete) when|acceptance criteria|definition of done)\b[^.!?]*/i },
+];
+
+// Vague words are always Unclear
+export const VAGUE_RULES: Rule[] = [
+  { category: 'Style', title: 'Visual style', pattern: /\b(?:modern|simple|clean|professional|attractive|nice)\b/i },
+  { category: 'Timeline', title: 'Timeline', pattern: /\b(?:quickly|asap|soon|urgently|fast)\b/i },
+];
+
+export const NEGATOR_BEFORE = /\b(?:no|not|without|never|don't|don’t|doesn't|doesn’t)\b/i;
+export const NEGATOR_AFTER = /\b(?:not (?:needed|required)|isn't needed|aren't needed)\b/i;
+export const NOT_JUST = /\bnot (?:just|only)\b/i;
+export const HEDGE = /\b(?:maybe|might|perhaps|possibly|if possible|later|not sure)\b/i;
+
+// A gap is Missing when none of its categories was found
+export const GAPS: { title: string; category: Category; covers: Category[] }[] = [
+  { title: 'Deliverable', category: 'Deliverable', covers: ['Deliverable'] },
+  { title: 'Pages and features', category: 'Pages', covers: ['Pages', 'Feature'] },
+  { title: 'Timeline', category: 'Timeline', covers: ['Timeline'] },
+  { title: 'Content owner', category: 'Content owner', covers: ['Content owner'] },
+  { title: 'Definition of done', category: 'Definition of done', covers: ['Definition of done'] },
+];
+
+===== FILE: src/engine/analyse.ts =====
+import type { Item } from './types';
+import { FACT_RULES, VAGUE_RULES, NEGATOR_BEFORE, NEGATOR_AFTER, NOT_JUST, HEDGE, GAPS, type Rule } from './rules';
+
+interface Span { text: string; start: number }
+
+function split(text: string, pattern: RegExp, offset = 0): Span[] {
+  return [...text.matchAll(pattern)].map(m => ({ text: m[0], start: offset + m.index! }));
+}
+
+export function analyse(input: string): Item[] {
+  const items: Item[] = [];
+  const sentences = split(input, /[^.!?\n]+[.!?]*/g);
+
+  for (const sentence of sentences) {
+    // Clauses limit how far "no" or "maybe" can reach
+    const clauses = split(sentence.text, /(?:(?!\bbut\b)[^,;])+/gi, sentence.start);
+    for (const clause of clauses) {
+      const check = (rule: Rule, vague: boolean) => {
+        const m = rule.pattern.exec(clause.text);
+        if (!m) return;
+        const start = clause.start + m.index;
+        const end = start + m[0].length;
+        const before = clause.text.slice(0, m.index + m[0].length);
+        const after = clause.text.slice(m.index + m[0].length);
+
+        const item: Item = {
+          id: `${rule.title}-${start}`,
+          category: rule.category,
+          label: vague ? 'Unclear' : 'Confirmed',
+          title: rule.title,
+          evidence: { quote: input.slice(start, end), start, end, sentence: sentence.text.trim() },
+        };
+
+        if (NOT_JUST.test(clause.text)) {
+          item.label = 'Unclear';
+          item.note = 'Needs review: scope not assumed';
+        } else if (HEDGE.test(clause.text)) {
+          item.label = 'Unclear';
+          item.note = 'Hedged wording';
+        } else if (NEGATOR_BEFORE.test(before) || NEGATOR_AFTER.test(after)) {
+          if (rule.category === 'Feature' || rule.category === 'Pages') {
+            item.category = 'Exclusion';
+            item.title = `Excluded: ${rule.title}`;
+          } else {
+            item.label = 'Unclear';
+            item.note = 'Negated wording, please review';
+          }
+        }
+        items.push(item);
+      };
+      FACT_RULES.forEach(r => check(r, false));
+      VAGUE_RULES.forEach(r => check(r, true));
+    }
+  }
+
+  for (const gap of GAPS) {
+    if (!items.some(i => gap.covers.includes(i.category))) {
+      items.push({ id: `missing-${gap.title}`, category: gap.category, label: 'Missing', title: gap.title, note: 'Not mentioned' });
+    }
+  }
+  return items;
+}
+
+===== FILE: src/engine/analyse.test.ts =====
+import { describe, it, expect } from 'vitest';
+import { analyse } from './analyse';
+
+const find = (text: string, title: string) => analyse(text).find(i => i.title === title);
+
+describe('analyse', () => {
+  it('labels the sample request', () => {
+    const text = 'Build a modern website quickly.';
+    expect(find(text, 'Website')).toMatchObject({ label: 'Confirmed', evidence: { quote: 'Build a modern website' } });
+    expect(find(text, 'Visual style')?.label).toBe('Unclear');
+    expect(find(text, 'Timeline')?.label).toBe('Unclear');
+    const missing = analyse(text).filter(i => i.label === 'Missing').map(i => i.title);
+    expect(missing).toEqual(['Pages and features', 'Content owner', 'Definition of done']);
+  });
+  it('treats "no" as an exclusion', () => {
+    expect(find('No online payments.', 'Excluded: Online payments')?.category).toBe('Exclusion');
+    expect(find('No online payments.', 'Online payments')).toBeUndefined();
+  });
+  it('marks hedged items Unclear', () => {
+    expect(find('Maybe add a blog later.', 'Blog')?.label).toBe('Unclear');
+  });
+  it('does not assume scope for "not just"', () => {
+    expect(find('We do not just want a landing page.', 'Landing page')?.label).toBe('Unclear');
+  });
+  it('stops negation at a clause boundary', () => {
+    expect(find('No login but add a contact form.', 'Contact form')?.category).toBe('Feature');
+  });
+  it('reads the sample client reply', () => {
+    const text = 'Five pages. I will write the text. I need it by 20 January. No online payments.';
+    for (const t of ['Page count', 'Content responsibility', 'Deadline', 'Excluded: Online payments'])
+      expect(find(text, t)?.label).toBe('Confirmed');
+  });
+  it('quotes are exact slices of the input', () => {
+    const text = 'Hi, we need a simple website, with a gallery.\nMaybe bookings.';
+    for (const i of analyse(text)) if (i.evidence)
+      expect(text.slice(i.evidence.start, i.evidence.end)).toBe(i.evidence.quote);
+  });
+});

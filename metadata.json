@@ -1,0 +1,6 @@
+{
+  "name": "ScopeWise",
+  "description": "Turn unclear client requests into clear, evidence-backed project briefs with deliverables checklists and prioritised client questions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

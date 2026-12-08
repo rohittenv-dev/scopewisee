@@ -1,0 +1,16 @@
+# ScopeWise Supabase CLI & Edge Functions Gateway Configuration
+# Only the external Google OAuth browser callback disables gateway JWT enforcement;
+# gmail-oauth-callback instead enforces atomic single-use state + PKCE + allowlisted origin.
+# All user-initiated functions require a valid Supabase JWT at the gateway AND verify it internally.
+
+[functions.gmail-oauth-callback]
+verify_jwt = false
+
+[functions.gmail-oauth-start]
+verify_jwt = true
+
+[functions.gmail-messages]
+verify_jwt = true
+
+[functions.gmail-disconnect]
+verify_jwt = true
