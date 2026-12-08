@@ -1348,9 +1348,9 @@ The goal is to reduce misunderstandings before development begins and help freel
 
 *Turn Unclear Requests into Clear Project Briefs.*
 
-GitHub Repository: <YOUR_GITHUB_REPOSITORY_URL>
+GitHub Repository:https://github.com/rohittenv-dev/scopewisee.git
 
-Contact: itsdriftkid45@gmail.com
+Contact:rohitt.env@gmail.com
 
 ---
 
