@@ -1,114 +1,596 @@
 # ScopeWise
+### Turn Unclear Requests into Clear Project Briefs
 
-**Turn unclear requests into clear project briefs.**
+ScopeWise is an AI-assisted project scoping tool designed to help freelancers transform unclear client requests into structured, actionable, and professional project briefs.
 
-ScopeWise converts vague client requests into structured, evidence-backed project briefs. It runs a deterministic local rule engine in your browser (with clause-scoped negation and uncertainty detection, a Vague-Term Translator, client reply re-analysis, and immutable version diffs) while storing each freelancer's projects privately in **Supabase Auth + PostgreSQL with Row Level Security (RLS)**.
-
----
-
-## Tech Stack
-
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS
-- **Analysis Engine:** Deterministic local rule engine (`src/engine/`) — no external AI APIs
-- **Authentication & Database:** Supabase Auth + PostgreSQL + Row Level Security (`supabase/migrations/`)
-- **Testing:** Vitest
+It analyzes client requirements, identifies confirmed and uncertain information, highlights missing details, and generates clarification questions — helping freelancers understand project expectations before starting development.
 
 ---
 
-## Supabase Setup Guide
+## Table of Contents
 
-### 1. Create a Supabase project
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [How It Works](#how-it-works)
+- [Deterministic Analysis Engine 2.0](#deterministic-analysis-engine-20)
+- [Technology Stack](#technology-stack)
+- [System Architecture](#system-architecture)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Environment Variables](#environment-variables)
+- [Supabase Configuration](#supabase-configuration)
+- [Gmail Integration](#gmail-integration)
+- [Running the Project](#running-the-project)
+- [Testing and Build](#testing-and-build)
+- [Security](#security)
+- [Deployment](#deployment)
+- [Current Limitations](#current-limitations)
+- [Future Improvements](#future-improvements)
 
-1. Sign in at [supabase.com](https://supabase.com/) and click **New project**.
-2. Choose an organization, enter a project name (e.g., `scopewise`), set a database password, and pick your closest region.
-3. Wait for the database provisioning to finish.
+---
 
-### 2. Find your Project URL and Anon / Publishable Key
+## Overview
 
-1. Open your project in the Supabase Dashboard.
-2. Go to **Project Settings** → **API** (or **Data API** / **API Keys**).
-3. Copy:
-   - **Project URL** (looks like `https://your-project-ref.supabase.co`)
-   - **anon / public** key (or **Publishable** key)
+Freelancers often receive project requests containing vague descriptions, incomplete requirements, uncertain budgets, and unclear timelines.
 
-> **Security note:** Never place your `service_role` or secret key in `.env` or anywhere in frontend code. Only `VITE_SUPABASE_URL` and the public `VITE_SUPABASE_ANON_KEY` belong in the browser.
+Understanding these requests manually can lead to miscommunication, incorrect assumptions, scope creep, and project delays.
 
-### 3. Configure `.env`
+ScopeWise addresses this problem by converting raw client requests into structured project briefs.
 
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. Set your Supabase credentials in `.env`:
-   ```env
-   VITE_SUPABASE_URL="https://your-project-ref.supabase.co"
-   VITE_SUPABASE_ANON_KEY="your-public-anon-key"
-   ```
-3. `.env` is ignored by `.gitignore` and must never be committed.
+The application helps freelancers:
 
-### 4. Run the SQL Migration
+- Understand what the client has explicitly requested.
+- Identify unclear or incomplete requirements.
+- Detect excluded or optional requirements.
+- Extract budget and timeline information.
+- Identify dependencies and relationships between requirements.
+- Prepare clarification questions for clients.
+- Generate a professional, client-ready project brief.
 
-Apply the database schema, Row Level Security policies, and `authenticated` role privileges from:
+**ScopeWise is a project-scoping assistant for freelancers, not a freelancer marketplace.**
 
+---
+
+## Key Features
+
+### 1. Client Request Analysis
+
+- Paste client project descriptions directly into ScopeWise.
+- Analyze unstructured client requests.
+- Identify individual requirements from complex sentences.
+- Preserve original evidence from the client's request.
+- Detect unclear, incomplete, optional, and excluded requirements.
+
+### 2. Requirement Classification
+
+Requirements are organized into meaningful categories:
+
+| Category | Description |
+|---|---|
+| Confirmed | Clearly stated requirements |
+| Unclear | Requirements that need clarification |
+| Missing | Important information not provided |
+| Excluded | Features or requirements explicitly excluded |
+
+### 3. Deterministic Analysis Engine 2.0
+
+A rule-based analysis engine that processes client requests using structured parsing and contextual analysis.
+
+Capabilities include:
+
+- Clause-level requirement extraction.
+- Negation and uncertainty detection.
+- Optional and out-of-scope identification.
+- Budget and timeline extraction.
+- Contradiction detection.
+- Requirement relationship resolution.
+- Parent-child requirement identification.
+- Subsumption detection.
+- Domain-specific requirement classification.
+- Evidence and source-position tracking.
+
+### 4. Domain Detection
+
+ScopeWise supports contextual domain detection across ten project categories:
+
+1. E-commerce
+2. Business Website
+3. SaaS Application
+4. Admin Dashboard
+5. Mobile Application
+6. Booking System
+7. CRM / ERP
+8. Portfolio Website
+9. API / Backend
+10. AI Application
+
+The engine can identify multiple relevant domains within a single project request.
+
+### 5. Vague-Term Translator
+
+Identifies vague expressions in client requests and provides clearer explanations to help freelancers understand what additional information may be required.
+
+### 6. Deliverables Checklist
+
+- Automatically generates actionable project tasks.
+- Organizes related requirements.
+- Supports parent-child task relationships.
+- Allows freelancers to edit checklist items.
+- Supports marking tasks as completed.
+- Preserves checklist state during relevant editing workflows.
+
+### 7. Client Clarification Questions
+
+Generates evidence-based questions to help freelancers clarify missing or uncertain project details before development begins.
+
+### 8. Editable Project Brief
+
+- Review extracted requirements.
+- Edit requirement descriptions.
+- Accept or remove requirements.
+- Restore removed requirements.
+- Accept all confirmed requirements.
+- Maintain an organized project brief.
+
+### 9. Client Reply Re-analysis
+
+Freelancers can analyze additional client responses against the original project request.
+
+The application uses new evidence to identify resolved or updated requirements while preserving the original request and project history.
+
+### 10. Version History and Comparison
+
+- Maintains project analysis snapshots.
+- Tracks changes between versions.
+- Identifies added, removed, and modified requirements.
+- Tracks classification and evidence changes.
+- Supports comparison of budget, timeline, relationships, and checklist-related changes.
+- Maintains compatibility with legacy project data.
+
+### 11. Gmail Integration
+
+ScopeWise supports Gmail integration to import selected client emails directly into the project analysis workflow.
+
+Features include:
+
+- Google OAuth authentication.
+- Read-only Gmail access.
+- Gmail account connection and disconnection.
+- Email listing and selection.
+- Import and analyze selected emails.
+- Email content sanitization before analysis.
+- Secure token storage and handling.
+
+### 12. Client-ready PDF Export
+
+Generate downloadable PDF documents containing organized project information, including:
+
+- Project Overview
+- Confirmed Requirements
+- Unclear / Pending Requirements
+- Excluded Requirements
+- Deliverables Checklist
+- Budget and Timeline
+- Client Clarification Questions
+
+### 13. Authentication and Project Management
+
+- User registration and login.
+- Freelancer profile management.
+- Secure project storage.
+- Project renaming.
+- Project duplication.
+- Project archiving and restoration.
+- Project deletion.
+- User-specific project access.
+
+---
+
+## How It Works
+
+The ScopeWise workflow:
+
+1. **Submit Request:** Paste a client request or import a selected Gmail email.
+2. **Analyze:** The deterministic analysis engine processes the request.
+3. **Classify:** Requirements are separated into Confirmed, Unclear, Missing, and Excluded categories.
+4. **Review:** Examine extracted requirements and supporting evidence.
+5. **Build Brief:** Create an editable project brief and deliverables checklist.
+6. **Clarify:** Generate questions for missing or uncertain information.
+7. **Manage:** Save projects, compare versions, and analyze client replies.
+8. **Export:** Download a professional PDF project brief.
+
+---
+
+## Deterministic Analysis Engine 2.0
+
+The analysis engine is the core of ScopeWise.
+
+It uses deterministic, rule-based processing to maintain predictable and evidence-grounded results.
+
+Major engine components include:
+
+- Text parsing and clause extraction.
+- Modality and contextual interpretation.
+- Negation and uncertainty handling.
+- Domain detection and domain-specific rules.
+- Budget and timeline extraction.
+- Contradiction resolution.
+- Requirement relationship resolution.
+- Subsumption analysis.
+- Unknown-domain extraction.
+- Evidence integrity validation.
+- Structured brief generation.
+
+The engine maintains source-position information so extracted evidence can be traced back to the original client request.
+
+The deterministic engine remains the source of truth for project analysis.
+
+---
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| React | Frontend application |
+| TypeScript | Type-safe development |
+| Vite | Development server and build tooling |
+| Tailwind CSS | UI styling |
+| Supabase Auth | User authentication |
+| Supabase PostgreSQL | Database and project storage |
+| Supabase Edge Functions | Secure backend operations |
+| Row Level Security (RLS) | User data isolation |
+| Google OAuth | Gmail account authorization |
+| Gmail API | Read-only email access |
+| Vitest | Automated testing |
+| jsPDF / html2canvas | PDF generation |
+
+---
+
+## System Architecture
+
+ScopeWise follows a frontend-and-backend architecture.
+
+**Frontend**
+- React-based application.
+- TypeScript-based deterministic analysis engine.
+- Project management and editing interfaces.
+- Gmail connection and email selection interface.
+- PDF export functionality.
+
+**Backend**
+- Supabase Authentication.
+- PostgreSQL database.
+- Row Level Security policies.
+- Supabase Edge Functions.
+- Secure Gmail OAuth token handling.
+
+**Analysis Workflow**
+
+Client Request → Text Parsing → Requirement Extraction → Contextual Analysis → Domain Detection → Relationship Resolution → Classification → Brief Generation → Checklist and Questions → PDF Export
+
+---
+
+## Project Structure
+
+The following is a high-level representation of the application structure. Refer to the actual repository for the complete and current file organization.
+
+```text
+scopewise/
+│
+├── public/
+│
+├── src/
+│   ├── components/
+│   ├── pages/
+│   ├── engine/
+│   │   ├── analyse.ts
+│   │   ├── types.ts
+│   │   ├── rules.ts
+│   │   ├── textParser.ts
+│   │   ├── modalityContext.ts
+│   │   ├── domainDetector.ts
+│   │   ├── domainRules.ts
+│   │   ├── relationshipResolver.ts
+│   │   └── unknownDomainExtractor.ts
+│   │
+│   ├── lib/
+│   ├── hooks/
+│   ├── styles/
+│   └── main.tsx
+│
+├── supabase/
+│   ├── migrations/
+│   ├── functions/
+│   │   ├── gmail-oauth-start/
+│   │   ├── gmail-oauth-callback/
+│   │   ├── gmail-messages/
+│   │   └── gmail-disconnect/
+│   └── config.toml
+│
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+└── README.md
 ```
-supabase/migrations/202612060001_initial_scopewise_schema.sql
-```
-
-Using the Supabase Dashboard:
-1. Open **SQL Editor** → **New query**.
-2. Paste the full contents of `supabase/migrations/202612060001_initial_scopewise_schema.sql`.
-3. Click **Run**.
-
-> **Already ran an earlier version of `202612060001`?** Run the non-destructive additive migration `supabase/migrations/202612060002_grant_authenticated_table_privileges.sql` in **SQL Editor** to ensure the `authenticated` role has schema/table `GRANT` privileges without altering tables, data, or RLS policies.
-
-What this migration creates:
-- `public.profiles` — user profile table linked to `auth.users(id)` (`ON DELETE CASCADE`) with an automatic signup trigger (`handle_new_user`).
-- `public.projects` — stores each project's metadata (`id`, `user_id`, `title`, `source`, `created_at`, `updated_at`) and full serialized ScopeWise state (`project_data jsonb`, preserving review items, vague-term resolutions, immutable versions, and pending client reply proposals).
-- Ownership protection trigger (`prevent_project_user_reassignment`) preventing `user_id` changes on update.
-- **Row Level Security (RLS)** enabled on both tables with `SELECT`, `INSERT`, `UPDATE`, and `DELETE` policies strictly enforcing `auth.uid() = user_id` (and `auth.uid() = id` on `profiles`), plus explicit `GRANT` privileges for `authenticated` and `REVOKE ALL` for `anon`.
-
-### 5. Configure Email Confirmation & Password Reset URLs
-
-1. In Supabase Dashboard, go to **Authentication** → **URL Configuration**.
-2. Set **Site URL** to your local dev URL (for example `http://localhost:3000`).
-3. Add `http://localhost:3000/**` (and your deployed origin if applicable) under **Redirect URLs**.
-4. Under **Authentication** → **Providers** → **Email**:
-   - **Confirm email enabled (recommended for production):** New users see a confirmation notice in ScopeWise after signup until they click the verification link in their inbox.
-   - **Confirm email disabled (convenient for local testing):** New users are signed in immediately after creating an account.
 
 ---
 
-## Running Locally
+## Getting Started
 
-Install dependencies and start the development server:
+### Prerequisites
+
+Make sure you have the following installed:
+
+- Node.js
+- npm
+- Git
+- A Supabase account
+
+### 1. Clone the Repository
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+```
+
+### 2. Navigate to the Project
+
+```bash
+cd scopewise
+```
+
+### 3. Install Dependencies
 
 ```bash
 npm install
+```
+
+### 4. Configure Environment Variables
+
+Create a `.env` file in the project root and configure the required Supabase environment variables.
+
+Refer to the Environment Variables section below.
+
+### 5. Start the Development Server
+
+```bash
 npm run dev
 ```
 
-Open the app at `http://localhost:3000`.
+Open the application at:
 
-### Running Tests, Typecheck & Build
-
-```bash
-npm run test     # Runs Vitest suite (engine + Phase 2 + auth/repository unit tests)
-npm run lint     # Runs TypeScript compiler check (tsc --noEmit)
-npm run build    # Builds production bundle via Vite
+```text
+http://localhost:3000
 ```
-
-> **Note on test scope:** Automated tests in `src/lib/auth.test.ts` and `src/lib/projectRepository.test.ts` validate serialization, validation rules, error handling, and user-scoping against mocked Supabase clients. Live database persistence and RLS enforcement require running the SQL migration and configuring valid `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` values in `.env`.
 
 ---
 
-## Verifying Multi-User Isolation (Two-Account Test)
+## Environment Variables
 
-Once `.env` is configured and the SQL migration has been applied:
+Configure the following frontend environment variables:
 
-1. Start the app (`npm run dev`) and sign up as **Account A** (e.g., `freelancer-a@example.com`).
-2. Create a project (e.g., click **Load Sample Request**), accept or edit an item, select a Vague-Term Translator option, and analyze a client reply. Wait for the **Saved** badge in the top bar.
-3. Reload the browser page (`F5` / `Cmd+R`) and verify Account A's session restores and the project, edits, vague interpretations, and version history remain intact.
-4. Click **Log out** in the sidebar or top bar.
-5. Sign up and sign in as **Account B** (e.g., `freelancer-b@example.com`).
-6. Confirm **All Projects** is empty for Account B and Account A's projects do not appear anywhere in Account B's workspace.
-7. Create a project as Account B, then log out and log back into Account A to verify Account A sees only Account A's projects and Account B sees only Account B's projects.
+```env
+VITE_SUPABASE_URL=YOUR_SUPABASE_PROJECT_URL
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+```
+
+**Important:**
+- Never commit `.env` files to GitHub.
+- Never expose service-role keys or private API keys in frontend code.
+- Keep backend secrets inside Supabase Edge Function secrets.
+
+---
+
+## Supabase Configuration
+
+ScopeWise uses Supabase for authentication, database storage, and secure backend operations.
+
+### Database
+
+The database includes functionality for:
+
+- Freelancer profiles.
+- Projects and project analysis data.
+- Project archiving.
+- Gmail integration records.
+- Encrypted Gmail token storage.
+- Temporary OAuth state and PKCE information.
+
+### Migrations
+
+Apply the Supabase database migrations in chronological order using the Supabase CLI.
+
+```bash
+npx supabase login
+npx supabase link --project-ref YOUR_PROJECT_REF
+npx supabase db push
+```
+
+### Row Level Security
+
+RLS policies ensure that authenticated freelancers can access only their own protected project and profile data.
+
+---
+
+## Gmail Integration
+
+ScopeWise integrates with Gmail through Google OAuth and the Gmail API.
+
+### Current Integration Capabilities
+
+- Connect a Gmail account.
+- Authorize read-only Gmail access.
+- View available emails.
+- Select individual emails for import.
+- Analyze selected email content.
+- Disconnect and reconnect Gmail accounts.
+
+### OAuth Scope
+
+The integration uses:
+
+```text
+https://www.googleapis.com/auth/gmail.readonly
+```
+
+This scope provides read-only access to Gmail data.
+
+### Important: Gmail Integration Is Currently in Testing Mode
+
+**Gmail integration is currently available in Google OAuth Testing Mode and has not yet completed public Google verification.**
+
+Access is therefore restricted to authorized Google OAuth test users.
+
+If you want to connect and test your Gmail account through ScopeWise, please contact:
+
+**Email:** itsdriftkid45@gmail.com
+
+Share the Gmail address you want to use so it can be added to the authorized Google OAuth test users list.
+
+Please note that Gmail integration access is currently limited to authorized test users. Adding an email address does not mean that the integration is publicly available to all Gmail users.
+
+### Security
+
+- OAuth state validation.
+- PKCE-based authorization flow.
+- Encrypted token storage using AES-256-GCM.
+- Read-only Gmail permissions.
+- Selected-email import workflow.
+- Server-side token handling.
+
+---
+
+## Running the Project
+
+Start the local development server:
+
+```bash
+npm run dev
+```
+
+The application runs on:
+
+```text
+http://localhost:3000
+```
+
+---
+
+## Testing and Build
+
+ScopeWise uses Vitest for automated testing.
+
+### Run Tests
+
+```bash
+npm run test
+```
+
+### TypeScript and Lint Check
+
+```bash
+npm run lint
+```
+
+### Production Build
+
+```bash
+npm run build
+```
+
+These commands help verify application functionality, type safety, and production build compatibility.
+
+---
+
+## Security
+
+Security is an important part of ScopeWise.
+
+Implemented security measures include:
+
+- Supabase Authentication.
+- PostgreSQL Row Level Security.
+- User-specific project access.
+- Server-side Gmail OAuth operations.
+- OAuth state validation and PKCE.
+- AES-256-GCM encryption for stored Gmail tokens.
+- Read-only Gmail API permissions.
+- Environment-based secret management.
+- Selected-email import instead of automatic full mailbox analysis.
+
+Sensitive credentials and private keys must never be committed to the repository.
+
+---
+
+## Deployment
+
+ScopeWise can be deployed using a frontend hosting platform that supports Vite applications, together with its existing Supabase backend.
+
+### Frontend Build Settings
+
+| Setting | Value |
+|---|---|
+| Framework | Vite |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Install Command | `npm install` |
+
+### Deployment Requirements
+
+- Configure frontend environment variables.
+- Configure Supabase Authentication redirect URLs.
+- Configure the deployed application origin for Gmail OAuth.
+- Ensure Supabase Edge Functions are deployed and configured.
+- Verify authentication, project management, analysis, PDF export, and Gmail integration after deployment.
+
+---
+
+## Current Limitations
+
+- Gmail integration is currently in Google OAuth Testing Mode.
+- Gmail access is limited to authorized test users.
+- Public Gmail OAuth verification has not yet been completed.
+- Outlook, Yahoo Mail, and other email providers are not currently supported.
+- Gmail integration uses read-only permissions.
+- External generative AI is not currently part of the production analysis workflow.
+- Analysis is primarily powered by the deterministic rule-based engine.
+
+---
+
+## Future Improvements
+
+Potential future improvements include:
+
+- Public Google OAuth verification for broader Gmail access.
+- Support for additional email providers.
+- Enhanced project brief customization.
+- Improved client collaboration workflows.
+- Additional export formats.
+- More advanced project analytics.
+- Further improvements to requirement interpretation.
+
+---
+
+## Project Philosophy
+
+ScopeWise is designed around three principles:
+
+1. **Clarity:** Help freelancers understand exactly what clients are requesting.
+2. **Evidence:** Keep extracted requirements grounded in the original client request.
+3. **Control:** Let freelancers review, edit, and manage the final project brief.
+
+The goal is to reduce misunderstandings before development begins and help freelancers establish clearer project expectations.
+
+---
+
+## Author
+
+**ScopeWise**
+
+*Turn Unclear Requests into Clear Project Briefs.*
+
+GitHub Repository: <YOUR_GITHUB_REPOSITORY_URL>
+
+Contact: itsdriftkid45@gmail.com
+
+---
+
